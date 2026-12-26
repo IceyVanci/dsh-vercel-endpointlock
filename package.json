@@ -47,6 +47,14 @@
   },
   "license": "MIT",
   "author": "zzl0244 (original); local derivative",
+  "homepage": "https://github.com/IceyVanci/dsh-vercel-endpointlock#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IceyVanci/dsh-vercel-endpointlock.git"
+  },
+  "bugs": {
+    "url": "https://github.com/IceyVanci/dsh-vercel-endpointlock/issues"
+  },
   "keywords": [
     "deepseek",
     "dsh",

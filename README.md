@@ -3,7 +3,7 @@
 > 在 DeepSeek Harness (DSH) Web UI 的对话框模型选择器旁显示 **Vercel Token Pass** 的
 > 5 小时窗口与月度额度用量条：紧凑两行进度条、悬停看明细、点击立即刷新。零运行时依赖。
 
-[English](README.en.md)
+[English](README.en.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues)
 
 ## 端点 IP：检查、列出、锁定（v0.3.0）
 
@@ -105,16 +105,30 @@
 
 安装前确认 DSH 版本满足 `engines.dsh`（`>=0.2.2-rc.5 <0.4.0-0`）。
 
-> **发布状态**：公开仓库与 Release 地址尚未确定，确定后再补充外部安装链接。
-> 目前请使用本地 tarball（仓库 `dist/` 中有 `dsh-vercel-endpointlock-0.3.0.tgz`）。
+### 方式一：从 GitHub 仓库安装（推荐）
 
-### 从本地 tarball 安装
+```bash
+dsh plugin --profile <profile> add git+https://github.com/IceyVanci/dsh-vercel-endpointlock.git
+```
+
+或在 DSH 里：
+
+```js
+plugin_manager({
+  action: "install_bundle",
+  target: "git+https://github.com/IceyVanci/dsh-vercel-endpointlock.git",
+})
+```
+
+### 方式二：从 GitHub Release 预编译包安装
+
+下载 [dsh-vercel-endpointlock-0.3.0.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.0/dsh-vercel-endpointlock-0.3.0.tgz)，然后：
 
 ```bash
 dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.0.tgz
 ```
 
-或在 DSH 里把 tarball 的绝对路径传给插件管理器：
+也可以在 DSH 里把 tarball 的绝对路径传给插件管理器：
 
 ```js
 plugin_manager({

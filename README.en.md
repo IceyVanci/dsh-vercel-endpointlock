@@ -4,7 +4,7 @@
 > selector in the DeepSeek Harness (DSH) Web UI: compact two-row progress bars, detail on hover,
 > refresh on click. Zero runtime dependencies.
 
-[中文](README.md)
+[中文](README.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues)
 
 ## Endpoint IP: inspect, list, pin (v0.3.0)
 
@@ -117,17 +117,30 @@ reusing the `VERCEL_AI_GATEWAY_API_KEY` already configured in DSH; the browser n
 
 Requires `engines.dsh` to be satisfied (`>=0.2.2-rc.5 <0.4.0-0`).
 
-> **Release status**: The public repository and Release URL are not final yet; they will be
-> added once confirmed. For now, use the local tarball (`dist/` in this repository contains
-> `dsh-vercel-endpointlock-0.3.0.tgz`).
+### Option 1: install from the GitHub repo (recommended)
 
-### Install from a local tarball
+```bash
+dsh plugin --profile <profile> add git+https://github.com/IceyVanci/dsh-vercel-endpointlock.git
+```
+
+or from DSH:
+
+```js
+plugin_manager({
+  action: "install_bundle",
+  target: "git+https://github.com/IceyVanci/dsh-vercel-endpointlock.git",
+})
+```
+
+### Option 2: install the prebuilt Release tarball
+
+Download [dsh-vercel-endpointlock-0.3.0.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.0/dsh-vercel-endpointlock-0.3.0.tgz), then:
 
 ```bash
 dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.0.tgz
 ```
 
-or pass the tarball's absolute path to the plugin manager in DSH:
+Or pass the tarball's absolute path to the plugin manager in DSH:
 
 ```js
 plugin_manager({

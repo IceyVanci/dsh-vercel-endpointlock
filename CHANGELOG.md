@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.3.0 — 待发布
+## 0.3.0 — 2026-12-26
 
-首个以 `dsh-vercel-endpointlock` 名称准备的版本；由先前 0.3.0 的旧名改名而来，并承接上游 `dsh-vercel-tokenpass-usage` 0.2.2。
+首个以 `dsh-vercel-endpointlock` 名称发布的版本；由先前 0.3.0 的旧名改名而来，并承接上游 `dsh-vercel-tokenpass-usage` 0.2.2。
+
+仓库：<https://github.com/IceyVanci/dsh-vercel-endpointlock> · Release：<https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/tag/v0.3.0>
 
 ### Added
 
@@ -13,7 +15,7 @@
 ### Changed
 
 - 包名、插件 ID、client id、路由前缀（`/vercel-endpointlock/api`）、hosts 标记与测试断言已统一为 `dsh-vercel-endpointlock`。
-- 移除未验证的仓库 / Release 元数据；公开地址待确认。
+- 补全仓库与 Release 元数据：`https://github.com/IceyVanci/dsh-vercel-endpointlock`。
 
 ### Notes
 
