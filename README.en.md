@@ -1,123 +1,50 @@
 # dsh-vercel-endpointlock
 
-> Shows the **Vercel Token Pass** 5-hour window and monthly credit usage right next to the model
-> selector in the DeepSeek Harness (DSH) Web UI: compact two-row progress bars, detail on hover,
-> refresh on click. Zero runtime dependencies.
+A DeepSeek Harness (DSH) Web plugin: inspect candidate IPs for `ai-gateway.vercel.sh` under **Settings → Vercel 端点 IP** and pin one reachable IP through a local hosts managed block. It also keeps a Vercel Token Pass usage indicator.
 
-[中文](README.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues)
+[中文](README.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues) · [Release v0.3.0](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/tag/v0.3.0)
 
-## Endpoint IP: inspect, list, pin (v0.3.0)
+> **This is an availability / diagnostic tool, not a speed-up.** Probing only performs a TLS handshake with SNI and certificate validation. It makes no model API calls, does not measure TPS and does not rank IPs by speed. Pinning simply uses your chosen IP; controlled testing found no stable fastest IP.
 
-Open **Settings → Vercel 端点 IP** (the same panel is available from the bundle config card).
+## Features
 
-- **Check all IPs now**: union of A answers from system, 1.1.1.1 / 8.8.8.8 / 223.5.5.5 / 9.9.9.9, then one SNI + certificate-verified TLS handshake per IP (3 s timeout).
-- **List**: endpoint IP, reachable/unreachable with error code, TLS handshake time, DNS source (system/public resolver), and an action. The settings panel syncs backend state every 10 seconds and shows the last and next check times.
-- **Pin**: enabled only for an IP that checked reachable and when hosts is writable. The IP is checked again; on success it becomes the only IP in the managed `ai-gateway.vercel.sh` hosts block and `lockedIp` is saved.
-- **Unpin / restore system DNS**: clears `lockedIp`, removes the managed hosts block, flushes DNS, and (matching the original plugin) turns automatic `writeHosts` off.
-- While pinned, periodic checks still include that IP even if DNS no longer returns it; an unreachable lock only raises a warning and is never switched automatically. A lock overrides automatic `writeHosts` fallback.
-- **TLS reachability only**: no TPS measurement and no model API call; the TLS handshake time is diagnostic, not a speed score.
-- Hosts backup, journal, read-back verification and freeze protection are inherited. Without write permission you can still inspect/list, but pinning is unavailable. Disabling or removing the plugin does not remove a managed hosts block; use unpin first.
-- New config field `lockedIp` (empty string or IPv4) persisted by the config editor.
+### Settings → Vercel 端点 IP
 
-The plugin reads the documented AI Gateway credits endpoint
-`GET https://ai-gateway.vercel.sh/v1/credits` (see [AI Gateway REST API](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api#check-credit-balance)),
-reusing the `VERCEL_AI_GATEWAY_API_KEY` already configured in DSH; the browser never sees the key.
+The same panel also appears as the config card on the plugin detail page.
 
-## Behaviour
+- **Check all IPs now**: query `ai-gateway.vercel.sh` A records from the system resolver and 1.1.1.1, 8.8.8.8, 223.5.5.5, 9.9.9.9 (2-second timeout per resolver, one try). For every candidate, run one concurrent TLS handshake with the domain as SNI and certificate validation enabled (3-second total timeout). The probe establishes a TLS connection only; it sends no HTTP request.
+- **Table**: columns Endpoint IP / Status / TLS connect / DNS source / Action. Reachable rows show ✓ reachable; failures show ✕ unreachable plus an error code. TLS connect is the handshake time in milliseconds; DNS source lists the resolvers that returned the IP (the system resolver or a public DNS address). The settings panel reads a Host snapshot every 10 seconds and shows the last / next check time, the current system DNS answer and warnings.
+- **Pin**: only an IP that was reachable in this check, with a writable, non-frozen hosts file and ok encoding, can be pinned. Clicking Pin first performs another SNI + certificate-validated TLS check of that IP. On success it writes **that single IP** into the managed hosts block, stores `lockedIp` and flushes DNS. A hosts write or config-save failure is not reported as success.
+- **Unpin / restore system DNS**: clears `lockedIp`, removes the managed hosts block, flushes DNS and sets `writeHosts` to false. The button appears only when a pin or managed block exists.
+- **After pinning**: later checks always include `lockedIp` in the probe set even if system DNS no longer returns it. If it is unreachable, the plugin only emits a `locked_unhealthy` warning and does not switch IPs automatically. With a non-empty `lockedIp`, the `writeHosts` fallback logic is ignored.
+- **Optional automatic fallback (default off)**: when both `probeEnabled` and `writeHosts` are enabled, all-healthy system DNS candidates remove the managed block; when the system DNS answer has failures or health cannot be confirmed, up to four healthy candidates are written to the managed block. This mode is exclusive with manual pinning and is ignored while `lockedIp` exists.
 
-- **Inline bars** left of the model selector (slot `conversation.input.right`):
-  - standard Token Pass: two rows, `5h` + `M`, bar length = remaining percentage;
-  - Token Pass Plus: only the `M` row (`window: null`);
-  - legacy payload (no `granted`, no `window`): only a grey `M` row with the remaining amount, no percentage;
-  - loading: two shimmering placeholder rows.
-- **Colour** by remaining ratio: `≥50%` green / `20–50%` amber / `<20%` red.
-- **Hover / keyboard-focus detail**: plan type, monthly `remaining x%` + `used / granted · remaining`,
-  5h window `remaining x%` + `used / limit · remaining`, both reset countdowns, AI Gateway balance
-  (detail only) and the timestamp of the data; stale snapshots are marked "may be outdated".
-- **Click to refresh**: `POST /vercel-endpointlock/api/refresh`; does not change model selection.
-- **Visibility**: only shown when the current session's provider is `vercel-ai-gateway`; the whole
-  widget is hidden when no Token Pass is active.
-- **Error states**: missing key / 401 invalid key / 403 (usually a Token Pass-only key) / 404 endpoint
-  unavailable / 429 too frequent / 5xx / non-JSON / unexpected shape. Network, timeout, 429, 5xx and
-  parse/shape failures fall back to the last good snapshot marked "may be outdated"; 401/403/404 do not.
-- **Auto refresh** (host side):
-  - while running and the turn has used `vercel-ai-gateway`: hard refresh every 30 s;
-  - idle after such a turn: one catch-up refresh after 15 s, then an idle heartbeat starting at 2 min
-    and doubling up to 24 h;
-  - after learning `window.resets_at` / `plan.resets_at`: one more refresh 30 s after the earliest reset;
-  - the client only reads the host cache every 15 s.
+### The managed hosts block
 
-## API semantics
+- Only the plugin's own block is touched, delimited by `# >>> dsh-vercel-endpointlock egress begin >>>` and `# <<< dsh-vercel-endpointlock egress end <<<`. A hand-written `ai-gateway.vercel.sh` line outside the block is treated as a conflict and nothing is written.
+- Writes back up first, use a journal / serial queue and read the file back byte-for-byte; on failure the previous content is restored and the store is frozen. The panel shows the backup path, a block preview, errors and warnings.
+- Hosts writing works on Windows and Linux. On Windows the file is written in place, keeping its ACLs and file identity. After a write or delete the plugin tries to flush DNS; after a write it also confirms with `dns.lookup` and performs an HTTPS check. Those checks only add warnings on failure and do not roll back a written block.
+- NUL prefixes, UTF-16 BOMs and similar hosts encodings are detected. “Back up and repair hosts encoding” backs up first, then repairs; “Confirm manual repair and unfreeze” clears a freeze after you fix the file by hand.
+- Without hosts write permission you can still check and view the table, but cannot pin. Disabling or uninstalling the plugin does **not** remove the managed block; click “Unpin / restore system DNS” first.
+- A hosts change only affects connections that actually resolve through the system hosts file / DNS. Traffic through a proxy or TUN, existing connection reuse or other resolution paths may not be affected.
 
-`GET https://ai-gateway.vercel.sh/v1/credits` with `Authorization: Bearer <standard AI Gateway API key>`.
+### Configuration
 
-```json
-{
-  "balance": "5",
-  "token_pass": {
-    "granted": "5",
-    "remaining": "4.9358979506",
-    "resets_at": "2027-01-23T08:00:00.000Z",
-    "window": {
-      "limit": "1",
-      "used": "0.0641020494",
-      "started_at": "2026-12-24T02:43:03.980Z",
-      "resets_at": "2026-12-24T07:43:03.980Z"
-    }
-  },
-  "total_used": "0.0641020494"
-}
-```
+| Field | Default | Meaning |
+|---|---|---|
+| `probeEnabled` | `true` | Whether to check candidates every `intervalMinutes`. If this is `false` but `lockedIp` exists, the pinned path still probes on its schedule. |
+| `writeHosts` | `false` | Allow automatic fallback writes to hosts when system DNS is unhealthy. Ignored while `lockedIp` is set. |
+| `intervalMinutes` | `5` | Check interval, 1–60 minutes. |
+| `failThreshold` | `2` | Consecutive failures needed before an IP is marked dead, 1–5. |
+| `lockedIp` | empty string | The single pinned IPv4. Set by Pin / cleared by Unpin / restore system DNS; usually not edited by hand. |
 
-- monthly remaining % = `remaining / granted`; monthly used = `max(0, granted - remaining)`;
-- 5h remaining % = `1 - used / limit`; window remaining credit = `max(0, limit - used)`;
-- **`total_used` is cumulative, not this month's usage** and is not used in any calculation;
-- `granted` is not in the official sample but is present in practice: when absent, monthly credit is
-  derived as `window.limit × 5` (the standard 5h window is 20% of monthly credit); when `window` is
-  also absent, the payload is treated as legacy and only the remaining amount is shown;
-- `remaining: null` means the Gateway cannot read the balance right now; treated as a read failure
-  and covered by the last good snapshot;
-- amounts are strings and parsed strictly; a malformed `window` is treated as an API shape change;
-- a Token Pass-only key cannot call the credits endpoint (403) — use a standard AI Gateway key;
-- the quota is **team-shared**; the widget shows the account/team-wide view.
-
-## Credentials
-
-- Resolved in order: `ctx.credentials.resolve('VERCEL_AI_GATEWAY_API_KEY')`, process environment,
-  then the documented generic `AI_GATEWAY_API_KEY`.
-- The browser never touches the key; snapshot JSON contains no key.
-- Routes are registered with `auth: "required"`: same-origin signed-in pages can fetch; anonymous
-  requests are rejected by the host.
-
-## Gateway egress health (v0.2.2)
-
-- Resolves `ai-gateway.vercel.sh` across the system resolver plus 1.1.1.1 / 8.8.8.8 / 223.5.5.5 / 9.9.9.9,
-  then probes each candidate IP concurrently with TLS (SNI + certificate check, 3 s total timeout).
-- Settings page **Settings → Vercel Gateway** (plus a config card on the plugin detail page):
-  `probeEnabled` (default true, probe only), `writeHosts` (default false; only writes the managed hosts
-  block when explicitly enabled), `intervalMinutes` (1–60, default 5), `failThreshold` (1–5, default 2).
-  Shows system-resolved / healthy / failing IPs, managed block, backup path and freeze state, with
-  buttons to probe now, clear the managed hosts block, or confirm a manual repair and unfreeze.
-- The hosts block is delimited by marker lines (`# >>> dsh-vercel-endpointlock egress begin/end >>>`)
-  and only that block is touched; a hand-written line for the same hostname outside the block is a
-  conflict and nothing is written. Writes back up first, journal, then verify byte-for-byte and restore +
-  freeze on failure.
-- **Automatic hosts writes work on both Windows and Linux (since v0.2.1)**: on Windows the file is written
-  in place preserving ACLs/file identity; after writing/removing the block the plugin runs
-  `ipconfig /flushdns` → `dns.lookup` confirmation → a real HTTPS check (warning only on failure).
-  UTF-16 BOM and other encodings are detected, with an explicit "back up and repair hosts encoding"
-  action; without permission it shows the manual snippet instead of escalating.
-- v0.2.2: after a successful `repair()` the encoding-issue/warnings/managed-block state is recomputed
-  immediately (no need to click "probe now"); hot upgrades (`plugin_manager` update without a full
-  restart) upgrade the old `HostsStore` prototype in place, keeping queue/freeze state.
-- The last healthy managed block is kept when the plugin is disabled/uninstalled or DSH exits; turn off
-  auto-write or clear it before disabling.
+Clicking “Save settings” persists through DSH's config editor; the UI says the plugin restarts to apply the change.
 
 ## Install
 
-Requires `engines.dsh` to be satisfied (`>=0.2.2-rc.5 <0.4.0-0`).
+Requirements: DSH `>=0.2.2-rc.5 <0.4.0-0` (`engines.dsh`) and Node.js `>=20.0.0`.
 
-### Option 1: install from the GitHub repo (recommended)
+### From the GitHub repository (recommended)
 
 ```bash
 dsh plugin --profile <profile> add git+https://github.com/IceyVanci/dsh-vercel-endpointlock.git
@@ -132,7 +59,7 @@ plugin_manager({
 })
 ```
 
-### Option 2: install the prebuilt Release tarball
+### From the GitHub Release
 
 Download [dsh-vercel-endpointlock-0.3.0.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.0/dsh-vercel-endpointlock-0.3.0.tgz), then:
 
@@ -149,53 +76,69 @@ plugin_manager({
 })
 ```
 
-### After install
+### Usage
 
-1. In **Settings → Models**, make sure `vercel-ai-gateway` has a standard AI Gateway API key
-   (`VERCEL_AI_GATEWAY_API_KEY`).
-2. Host plugins require a **DSH restart** to take effect.
-3. Switch a session to `vercel-ai-gateway`; the usage bars appear left of the model selector.
+1. After installation, open **Settings → Vercel 端点 IP** (if the panel is not there yet, reload the plugin or restart DSH as prompted).
+2. Click “Check all IPs now” and review the table's reachability, TLS connect time and DNS sources.
+3. Click Pin in the row of a reachable IP you want to use. On success the top shows “已锁定: <IP> · 可达” and a managed hosts block preview appears.
+4. To return to system DNS, click “Unpin / restore system DNS”. This clears `lockedIp`, removes the block and disables automatic fallback. Do this before disabling or uninstalling the plugin.
 
-## Layout
+The endpoint panel needs no Vercel API key. Only the usage indicator needs a standard AI Gateway API key: configure `VERCEL_AI_GATEWAY_API_KEY` for `vercel-ai-gateway` under **Settings → Models**, and switch the session model to `vercel-ai-gateway`.
 
-```
+## Included Vercel Token Pass usage indicator
+
+The usage indicator is a retained companion feature, not the main feature of this plugin. Its implementation and data model come from the upstream `dsh-vercel-tokenpass-usage` project (see References below).
+
+- It appears left of the model selector only when the current session's model provider is `vercel-ai-gateway`; it is hidden when there is no active Token Pass.
+- It shows the remaining percentage of the 5-hour window and the monthly allowance. Hover or keyboard focus shows the plan, used / limit, reset countdown and reading time; clicking refreshes it.
+- Data comes from `GET https://ai-gateway.vercel.sh/v1/credits`. Credentials are taken first from `VERCEL_AI_GATEWAY_API_KEY` (DSH credentials, then process environment), then `AI_GATEWAY_API_KEY`. The key is never sent to the browser.
+- The Host owns the cache, refresh scheduling and stale-snapshot fallback. 401/403/404 are not hidden by an old snapshot; network, timeout, 429, 5xx and malformed responses may fall back to a previous good snapshot marked “可能过期”.
+- The endpoint only reports dollar credit, not token details, and totals are team-wide. Shape validation reports when fields change.
+
+## Measured results and limitations
+
+- The controlled test on 2026-12-25 (56 valid samples, one machine, one time window, one fixed prompt, 512-token output) found no throughput difference between the two model names: median decode TPS was 300.43 for `flash` and 294.84 for `flash-1214`; across the 48 balanced samples the direction reversed (296.76 vs 304.50); max effort retest was 91.2 vs 95.0 (p≈0.36).
+- At that time `64.239.{109,123}.129` was unreachable; the six reachable IPs had no stable fastest ranking (within-block p≈0.45, η²≈0.10), and all 56 `x-vercel-id` values were `sin1::syd1::`. TLS connect time is handshake time only and is not evidence of TPS.
+- “Reachable” means a TLS handshake with SNI and certificate validation succeeded; it does not prove model API availability. This plugin makes no model API calls and does not measure TPS.
+- The measurements apply only to that machine, egress, time window and prompt on 2026-12-25 and do not generalise to other networks or times.
+- Usage indicator: `/v1/credits` returns dollar credit only (no token detail), and balances are shared at team level. Fields such as `granted` may evolve; invalid shapes keep an old snapshot or report an error.
+
+## Source layout and development
+
+```text
 dsh-vercel-endpointlock/
 ├── package.json
 ├── CHANGELOG.md
 ├── cordis.patch.yml
-├── client.js      browser CLI half (__ModuleLoader__ format)
+├── client.js            browser module (__ModuleLoader__)
 ├── lib/
-│   ├── types.js        constants
-│   ├── credentials.js  key resolution
-│   ├── fetch.js        GET /v1/credits + error classification
-│   ├── normalize.js    response normalization + shape checks
-│   ├── service.js      credentials/fetch/snapshot/stale fallback
-│   ├── refresh.js      refresh scheduling
-│   ├── egress-probe.js    DNS candidate union + SNI/TLS probes
-│   ├── egress-monitor.js  egress monitoring, decisions, manual lock
-│   ├── hosts-file.js      managed hosts block, backup, freeze guard
-│   ├── platform.js        platform detection
-│   └── index.js        host entry: event subscriptions + route registration
-└── test/               node:test unit tests (80)
+│   ├── credentials.js   Vercel API key resolution
+│   ├── egress-monitor.js egress monitor, pin/unpin, automatic fallback
+│   ├── egress-probe.js  DNS candidate union + SNI/TLS probing
+│   ├── fetch.js         /v1/credits request and error classification
+│   ├── hosts-file.js    managed hosts block, backup, journal, freeze guard
+│   ├── index.js         route registration and event subscriptions (Host entry)
+│   ├── normalize.js     usage response normalisation and shape validation
+│   ├── platform.js      Windows / Linux hosts path detection
+│   ├── refresh.js       usage refresh scheduling
+│   ├── service.js       credentials / fetch / snapshot / stale fallback
+│   └── types.js         constants
+└── test/                node:test unit tests (80)
 ```
-
-## Development and tests
 
 ```bash
 node --test "test/*.test.mjs"
 ```
 
-No runtime dependencies; does not import `@deepseek-ai/*`; capabilities are accessed through
-`ctx.get(...)` / `ctx.webServer` services.
+No runtime dependencies; no `@deepseek-ai/*` imports. Host capabilities are accessed through `ctx.get(...)` / `ctx.webServer` services. Do **not** remove the temporary `SystemRoot` / `DSH_PROFILE_DIR` isolation at the top of `test/index.test.mjs`: without it, `apply()`'s cleanup would touch the real hosts file.
 
-## Known limitations
+## References
 
-- `/v1/credits` only returns dollar credit, **no token breakdown**; per-model/per-token stats are a
-  later phase.
-- Fields such as `granted`, `resets_at` may evolve: a failed shape check keeps the last snapshot and
-  warns instead of showing wrong numbers.
-- Only shown for sessions whose current provider is `vercel-ai-gateway`.
+- **Upstream project**: [zzl0244/dsh-vercel-tokenpass-usage](https://github.com/zzl0244/dsh-vercel-tokenpass-usage) (v0.2.2, commit `788ee2091dafd4b2cf14504ac7782ba10a584c52`, MIT, Copyright (c) 2026 zzl0244). This plugin's usage indicator, `/v1/credits` credential/refresh handling, DNS/TLS probing and the managed hosts block / backup / journal / freeze guard derive from that project. Single-IP manual pinning and the **Settings → Vercel 端点 IP** panel are extensions built on it.
+- **DeepSeek Harness**: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness). Reference for the plugin host and Web plugin APIs (`ctx.webServer`, client slots, config editor); development used the plugin documentation of the installed 0.3.0-rc.5 version.
+- **Vercel AI Gateway REST API**: [Credit balance](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api#check-credit-balance) (`GET /v1/credits`), the field reference for the usage indicator.
+- **Measurement record**: the 2026-12-25 DNS rotation sampling, per-IP TLS probes and 56 streaming requests. The record lives with this project's handoff material and is not distributed in the npm package.
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE) for the original copyright and licence text.
