@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Vercel 网关端点 IP",
+    "description": "通过 SNI/TLS 检查 ai-gateway.vercel.sh 的候选 IP，列出每个 IP 的可达性与 TLS 建连耗时，并把选中的 IP 写入 hosts 托管块以锁定。入口：设置 → Vercel 端点 IP。解除锁定/恢复系统 DNS 会删除托管块；直接停用插件不会自动删除。"
+  }
+}

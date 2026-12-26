@@ -1,0 +1,4 @@
+# dsh bundle layer: mount the Vercel Token Pass usage plugin.
+- insert:
+    - id: dsh-vercel-endpointlock
+      name: dsh-vercel-endpointlock

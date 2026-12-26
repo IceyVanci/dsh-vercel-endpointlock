@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Vercel gateway endpoint IP",
+    "description": "Checks the DNS candidates for ai-gateway.vercel.sh over SNI/TLS, lists each IP with reachability and TLS handshake time, and pins one IP through a managed hosts block. Open Settings → Vercel endpoint IP. Use the unlock button to remove the block; turning the plugin off leaves it in place."
+  }
+}
