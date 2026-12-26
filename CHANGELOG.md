@@ -16,7 +16,7 @@
 
 - 包名、插件 ID、client id、路由前缀（`/vercel-endpointlock/api`）、hosts 标记与测试断言已统一为 `dsh-vercel-endpointlock`。
 - 补全仓库与 Release 元数据：`https://github.com/IceyVanci/dsh-vercel-endpointlock`。
-- README 重写：以端点 IP 检查 / 锁定为主功能，用量条标注为上游继承的附带功能；新增「参考项目与资料」，保留 MIT 归属。
+- README 重写：只描述端点 IP 检查 / 锁定，并新增「参考项目与资料」；保留 MIT 归属。
 
 ### Notes
 
