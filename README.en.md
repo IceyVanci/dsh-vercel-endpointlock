@@ -2,7 +2,7 @@
 
 A DeepSeek Harness (DSH) Web plugin: inspect candidate IPs for `ai-gateway.vercel.sh` under **Settings → Vercel 端点 IP** and pin one reachable IP through a local hosts managed block.
 
-[中文](README.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues) · [Release v0.3.0](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/tag/v0.3.0)
+[中文](README.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues) · [Release v0.3.1](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/tag/v0.3.1)
 
 > **This is an availability / diagnostic tool, not a speed-up.** Probing only performs a TLS handshake with SNI and certificate validation. It makes no model API calls, does not measure TPS and does not rank IPs by speed. Pinning simply uses your chosen IP; controlled testing found no stable fastest IP.
 
@@ -42,7 +42,7 @@ Clicking “Save settings” persists through DSH's config editor; the UI says t
 
 ## Install
 
-Requirements: DSH `>=0.2.2-rc.5 <0.4.0-0` (`engines.dsh`) and Node.js `>=20.0.0`.
+Requirements: DSH `^0.4.0-rc.1` (`engines.dsh`, verified on 0.4.0-rc.1) and Node.js `>=20.0.0`. Starting with 0.3.1, DSH releases before 0.4.0 are no longer declared as supported.
 
 ### From the GitHub repository (recommended)
 
@@ -61,10 +61,10 @@ plugin_manager({
 
 ### From the GitHub Release
 
-Download [dsh-vercel-endpointlock-0.3.0.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.0/dsh-vercel-endpointlock-0.3.0.tgz), then:
+Download [dsh-vercel-endpointlock-0.3.1.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.1/dsh-vercel-endpointlock-0.3.1.tgz), then:
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.0.tgz
+dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.1.tgz
 ```
 
 Or pass the tarball's absolute path to the plugin manager in DSH:
@@ -72,7 +72,7 @@ Or pass the tarball's absolute path to the plugin manager in DSH:
 ```js
 plugin_manager({
   action: "install_bundle",
-  target: "<absolute path>/dsh-vercel-endpointlock-0.3.0.tgz",
+  target: "<absolute path>/dsh-vercel-endpointlock-0.3.1.tgz",
 })
 ```
 
@@ -100,12 +100,14 @@ node --test "test/*.test.mjs"
 
 No runtime dependencies; no `@deepseek-ai/*` imports. Host capabilities are accessed through `ctx.get(...)` / `ctx.webServer` services. Do **not** remove the temporary `SystemRoot` / `DSH_PROFILE_DIR` isolation at the top of `test/index.test.mjs`: without it, `apply()`'s cleanup would touch the real hosts file.
 
+Compatibility: the 0.3.0 `engines.dsh` range (`<0.4.0-0`) makes DSH 0.4.0 reject the whole bundle with `incompatible-version`; 0.3.1 declares `^0.4.0-rc.1` and drops the removed `@deepseek-ai/dsh-client-runtime` from `dsh.client.inject`. Verified on DSH 0.4.0-rc.1: the plugin row is active, **Settings → Vercel 端点 IP** renders and triggers a probe, and `/egress` / `/config` / `/status` return 200.
+
 Core code: `lib/egress-probe.js` (DNS / TLS probing), `lib/egress-monitor.js` (pinning and fallback decisions), `lib/hosts-file.js` (managed hosts block), `lib/index.js` (routes), `client.js` (settings panel).
 
 ## References
 
 - **Upstream project**: [zzl0244/dsh-vercel-tokenpass-usage](https://github.com/zzl0244/dsh-vercel-tokenpass-usage) (v0.2.2, commit `788ee2091dafd4b2cf14504ac7782ba10a584c52`, MIT, Copyright (c) 2026 zzl0244). This plugin's DNS/TLS candidate probing and the foundations of the managed hosts block / backup / journal / freeze guard reference that project. Single-IP manual pinning and the **Settings → Vercel 端点 IP** panel are extensions built on it.
-- **DeepSeek Harness**: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness). Reference for the plugin host and Web plugin APIs (`ctx.webServer`, client slots, config editor); development used the plugin documentation of the installed 0.3.0-rc.5 version.
+- **DeepSeek Harness**: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness). Reference for the plugin host and Web plugin APIs (`ctx.webServer`, client slots, config editor); 0.3.1 was checked against the plugin documentation and upgrade guides of the installed 0.4.0-rc.1 version.
 - **Measurement record**: the 2026-12-25 DNS rotation sampling and per-IP TLS measurements. The record lives with this project's handoff material and is not distributed in the npm package.
 
 ## License

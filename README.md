@@ -2,7 +2,7 @@
 
 DeepSeek Harness (DSH) Web 插件：在 **设置 → Vercel 端点 IP** 中检查 `ai-gateway.vercel.sh` 的候选 IP，并把一个可达 IP 写入本机 hosts 托管块。
 
-[English](README.en.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues) · [Release v0.3.0](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/tag/v0.3.0)
+[English](README.en.md) · [GitHub](https://github.com/IceyVanci/dsh-vercel-endpointlock) · [Issues](https://github.com/IceyVanci/dsh-vercel-endpointlock/issues) · [Release v0.3.1](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/tag/v0.3.1)
 
 > **它是可用性 / 诊断工具，不是提速器。** 这里的探测只做一次带 SNI 与证书校验的 TLS 握手，不调用模型 API，不测 TPS，也不按速度给 IP 排名。锁定只是把你选中的一个 IP 固定下来；受控实测没有发现稳定的“最快 IP”。
 
@@ -42,7 +42,7 @@ DeepSeek Harness (DSH) Web 插件：在 **设置 → Vercel 端点 IP** 中检�
 
 ## 安装
 
-环境要求：DSH `>=0.2.2-rc.5 <0.4.0-0`（`engines.dsh`），Node.js `>=20.0.0`。
+环境要求：DSH `^0.4.0-rc.1`（`engines.dsh`，已在 0.4.0-rc.1 上验证），Node.js `>=20.0.0`。0.3.1 起不再声明支持 0.4.0 之前的 DSH。
 
 ### 从 GitHub 仓库安装（推荐）
 
@@ -61,10 +61,10 @@ plugin_manager({
 
 ### 从 GitHub Release 安装
 
-下载 [dsh-vercel-endpointlock-0.3.0.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.0/dsh-vercel-endpointlock-0.3.0.tgz)，然后：
+下载 [dsh-vercel-endpointlock-0.3.1.tgz](https://github.com/IceyVanci/dsh-vercel-endpointlock/releases/download/v0.3.1/dsh-vercel-endpointlock-0.3.1.tgz)，然后：
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.0.tgz
+dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.1.tgz
 ```
 
 也可以在 DSH 里把 tarball 的绝对路径传给插件管理器：
@@ -72,7 +72,7 @@ dsh plugin --profile <profile> add ./dsh-vercel-endpointlock-0.3.0.tgz
 ```js
 plugin_manager({
   action: "install_bundle",
-  target: "<tarball 的绝对路径>/dsh-vercel-endpointlock-0.3.0.tgz",
+  target: "<tarball 的绝对路径>/dsh-vercel-endpointlock-0.3.1.tgz",
 })
 ```
 
@@ -100,12 +100,14 @@ node --test "test/*.test.mjs"
 
 无运行时依赖，不 import `@deepseek-ai/*`，只通过 `ctx.get(...)` / `ctx.webServer` 等服务访问宿主能力。`test/index.test.mjs` 顶部的 `SystemRoot` / `DSH_PROFILE_DIR` 临时隔离**不要删除**：否则 `apply()` 的清理逻辑会碰到真实 hosts。
 
+兼容性：0.3.0 的 `engines.dsh`（`<0.4.0-0`）会被 DSH 0.4.0 以 `incompatible-version` 拒绝，整个 bundle 不加载；0.3.1 改为 `^0.4.0-rc.1`，并从 `dsh.client.inject` 移除了 0.4.0 已不存在的 `@deepseek-ai/dsh-client-runtime`。已在 DSH 0.4.0-rc.1 上验证：插件行 active、设置 → Vercel 端点 IP 面板正常渲染并可触发检查、`/egress` / `/config` / `/status` 均 200。
+
 核心代码：`lib/egress-probe.js`（DNS / TLS 探测）、`lib/egress-monitor.js`（锁定与回退决策）、`lib/hosts-file.js`（hosts 托管块）、`lib/index.js`（路由）、`client.js`（设置面板）。
 
 ## 参考项目与资料
 
 - **上游项目**：[zzl0244/dsh-vercel-tokenpass-usage](https://github.com/zzl0244/dsh-vercel-tokenpass-usage)（v0.2.2，commit `788ee2091dafd4b2cf14504ac7782ba10a584c52`，MIT，Copyright (c) 2026 zzl0244）。本插件的 DNS/TLS 候选探测，以及 hosts 托管块 / 备份 / journal / 冻结保护的基础实现参考自它；单 IP 手动锁定与「设置 → Vercel 端点 IP」面板是在它基础上的扩展。
-- **DeepSeek Harness**：[deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)。插件宿主与 Web 插件 API（`ctx.webServer`、client slots、config editor）的参考；开发时对照的是安装版本 0.3.0-rc.5 的插件文档。
+- **DeepSeek Harness**：[deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)。插件宿主与 Web 插件 API（`ctx.webServer`、client slots、config editor）的参考；0.3.1 对照的是安装版本 0.4.0-rc.1 的插件文档与升级指南。
 - **实测记录**：2026-12-25 的 DNS 轮换采样与逐 IP TLS 实测记录；保存在本项目的交接资料中，不随 npm 包分发。
 
 ## License

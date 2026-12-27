@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 — 2026-12-28
+
+兼容 DSH 0.4.0-rc.1：修复升级后插件完全未加载的问题。
+
+### Fixed
+
+- `engines.dsh` 从 `>=0.2.2-rc.5 <0.4.0-0` 改为 `^0.4.0-rc.1`。DSH 0.4.0-rc.1 曾以 `incompatible-version` 拒绝整个 bundle（bundle `rows` 为空、插件行不存在）；改后 bundle 与插件行恢复 active。
+- 从 `dsh.client.inject` 移除 0.4.0 中已不存在的 `@deepseek-ai/dsh-client-runtime`（其余 3 个客户端包仍存在且 active）。
+- 对照 DSH 0.4.0-rc.1 的升级指南并核对源码：`webServer.register`、`configEditor.edit`、`llm/stream`、`agent/status`、`credentials/reference-updated`、`conversation.input.right` / `settings.section` / `plugins.bundle.config` 槽位与 `modelDirectories.directoryFor(...).store` 均未变；本版未改 Host/Client 逻辑。
+
+### Verified
+
+- 单测 80/80；desktop profile 热重载 0.3.1 后 `list_plugins` 为 active、`list_bundles` 无 error。
+- 临时 clean profile（隔离 `DSH_HOME`，`lockedIp` 预设为同一 IP）经 tarball 安装后，在 DSH 0.4.0-rc.1 上验证：启动清单含 `dsh-vercel-endpointlock` 的 client 行、client bundle 200、`/egress` / `/config` / `/status` 200 且 `/egress` 为 `action=locked`；无头 Chrome 打开「设置 → Vercel 端点 IP」并点「立即检查全部 IP」成功，控制台 0 error。
+
 ## 0.3.0 — 2026-12-26
 
 首个以 `dsh-vercel-endpointlock` 名称发布的版本；由先前 0.3.0 的旧名改名而来，并承接上游 `dsh-vercel-tokenpass-usage` 0.2.2。
